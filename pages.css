@@ -1,0 +1,10 @@
+/* noor pages */
+.page{display:none;flex:1;overflow-y:auto;flex-direction:column}
+.page.on{display:flex}
+.nav-bar{height:56px;background:#fff;border-top:1px solid #e2ecf4;display:flex;justify-content:space-around;align-items:center;flex-shrink:0}
+.nav-btn{display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;background:none;border:none;font-size:9px;color:#8a9bb0;font-weight:500;font-family:inherit;padding:4px 6px}
+.nav-btn.on{color:#5ba3d9}
+.nav-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.placeholder-page{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:#8a9bb0;padding:40px}
+.placeholder-page h2{font-size:18px;font-weight:700;color:#1a1a1a}
+.placeholder-page p{font-size:13px;text-align:center;line-height:1.5}
