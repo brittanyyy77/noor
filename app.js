@@ -1,8 +1,8 @@
 /* noor app.js — Original by Brittany & Chris */
-var L={zh:{status_ready:"就绪",status_online:"在线",status_thinking:"思考中...",status_typing:"输入中...",empty_setup:"填入 API Key 即可开始",empty_ready:"说点什么吧",placeholder:"说点什么...",settings:"设置",settings_desc:"填入你的 API 信息，所有数据留在你的浏览器里。",lang:"语言",model:"模型",sys:"系统提示词",save:"保存",cancel_btn:"取消",alert_fill:"请填写 URL 和 Key",cam:"拍照",album:"相册",voice:"语音",file:"文件",loc:"位置",quick:"快捷",timer:"定时",sticker:"表情",clear_confirm:"确定清空所有聊天记录？",name_label:"AI 名字",avatar_label:"头像",avatar_btn:"从相册选择",uid_label:"你的 ID",uid_desc:"分享给朋友加你",friend_label:"好友 ID",friend_add:"添加好友",friend_added:"已添加",voice_start:"录音中...",voice_stop:"录音结束",loc_sending:"正在获取位置...",timer_prompt:"输入定时消息内容：",timer_time:"几分钟后发送？",coming_soon:"即将上线"},en:{status_ready:"ready",status_online:"online",status_thinking:"thinking...",status_typing:"typing...",empty_setup:"fill in your API key to start",empty_ready:"say something",placeholder:"say something...",settings:"Settings",settings_desc:"Fill in your API info. Everything stays in your browser.",lang:"Language",model:"Model",sys:"System Prompt",save:"Save",cancel_btn:"Cancel",alert_fill:"Please fill in URL and Key",cam:"Camera",album:"Album",voice:"Voice",file:"File",loc:"Location",quick:"Quick",timer:"Timer",sticker:"Sticker",clear_confirm:"Clear all chat history?",name_label:"AI Name",avatar_label:"Avatar",avatar_btn:"Choose from album",uid_label:"Your ID",uid_desc:"Share with friends",friend_label:"Friend ID",friend_add:"Add friend",friend_added:"Added",voice_start:"Recording...",voice_stop:"Recording done",loc_sending:"Getting location...",timer_prompt:"Enter timed message:",timer_time:"Send after how many minutes?",coming_soon:"Coming soon"}};
+var L={zh:{status_ready:"就绪",status_online:"在线",status_thinking:"思考中...",status_typing:"输入中...",empty_setup:"填入 API Key 即可开始",empty_ready:"说点什么吧",placeholder:"说点什么...",settings:"设置",settings_desc:"填入你的 API 信息，所有数据留在你的浏览器里。",lang:"语言",model:"模型",sys:"系统提示词",save:"保存",cancel_btn:"取消",alert_fill:"请填写 URL 和 Key",cam:"拍照",album:"相册",voice:"语音",file:"文件",loc:"位置",quick:"快捷",timer:"定时",sticker:"表情",clear_confirm:"确定清空所有聊天记录？",name_label:"AI 名字",avatar_label:"AI 头像",avatar_btn:"从相册选择",user_avatar_label:"我的头像",user_avatar_btn:"从相册选择",uid_label:"你的 ID",uid_desc:"分享给朋友加你",friend_label:"好友 ID",friend_add:"添加好友",friend_added:"已添加",voice_start:"录音中...",voice_stop:"录音结束",loc_sending:"正在获取位置...",timer_prompt:"输入定时消息内容：",timer_time:"几分钟后发送？",coming_soon:"即将上线"},en:{status_ready:"ready",status_online:"online",status_thinking:"thinking...",status_typing:"typing...",empty_setup:"fill in your API key to start",empty_ready:"say something",placeholder:"say something...",settings:"Settings",settings_desc:"Fill in your API info. Everything stays in your browser.",lang:"Language",model:"Model",sys:"System Prompt",save:"Save",cancel_btn:"Cancel",alert_fill:"Please fill in URL and Key",cam:"Camera",album:"Album",voice:"Voice",file:"File",loc:"Location",quick:"Quick",timer:"Timer",sticker:"Sticker",clear_confirm:"Clear all chat history?",name_label:"AI Name",avatar_label:"AI Avatar",avatar_btn:"Choose from album",user_avatar_label:"My Avatar",user_avatar_btn:"Choose from album",uid_label:"Your ID",uid_desc:"Share with friends",friend_label:"Friend ID",friend_add:"Add friend",friend_added:"Added",voice_start:"Recording...",voice_stop:"Recording done",loc_sending:"Getting location...",timer_prompt:"Enter timed message:",timer_time:"Send after how many minutes?",coming_soon:"Coming soon"}};
 
 var chat,input,sendBtn,modal,gear,statusEl,toolbar,plusBtn,clearBtn,avatarEl,ainameEl,toastEl;
-var fUrl,fKey,fModel,fSys,fLang,fName,fAvatarFile,fUid,fFriend;
+var fUrl,fKey,fModel,fSys,fLang,fName,fAvatarFile,fUserAvatarFile,fUid,fFriend;
 var msgs=[],streaming=null,lang="zh",chatLog=[],uid="";
 
 function t(k){return L[lang][k]||L.en[k]||k}
@@ -22,6 +22,18 @@ localStorage.setItem("noor_uid",id);
 return id;
 }
 
+function makeAvatar(src,letter,cls){
+var el=document.createElement("div");
+el.className="chat-av "+(cls||"")+" "+(src?"has-img":"");
+if(src){var img=document.createElement("img");img.src=src;img.onerror=function(){el.textContent=letter;el.classList.remove("has-img")};el.appendChild(img)}else{el.textContent=letter}
+return el;
+}
+
+function getAiAvatar(){var c=cfg();return c&&c.avatarData?c.avatarData:""}
+function getAiLetter(){var c=cfg();return c&&c.name?(c.name)[0].toUpperCase():"N"}
+function getUserAvatar(){var c=cfg();return c&&c.userAvatarData?c.userAvatarData:""}
+function getUserLetter(){return "Y"}
+
 function applyLang(){
 statusEl.textContent=cfg()?t("status_online"):t("status_ready");
 input.placeholder=t("placeholder");
@@ -33,6 +45,8 @@ document.getElementById("sl").textContent=t("sys");
 document.getElementById("nl").textContent=t("name_label");
 document.getElementById("avl").textContent=t("avatar_label");
 document.getElementById("avbtn").textContent=t("avatar_btn");
+document.getElementById("uavl").textContent=t("user_avatar_label");
+document.getElementById("uavbtn").textContent=t("user_avatar_btn");
 document.getElementById("uidl").textContent=t("uid_label");
 document.getElementById("uiddesc").textContent=t("uid_desc");
 document.getElementById("frl").textContent=t("friend_label");
@@ -58,17 +72,24 @@ avatarEl.innerHTML="";var img=document.createElement("img");img.src=c.avatarData
 }
 
 function renderMsg(role,text,time,type){
+var row=document.createElement("div");
+row.className="msg-row "+(role==="user"?"msg-row-user":"msg-row-ai");
 if(type==="image"){
+var av=makeAvatar(role==="user"?getUserAvatar():getAiAvatar(),role==="user"?getUserLetter():getAiLetter(),role==="user"?"av-user":"av-ai");
 var wrap=document.createElement("div");wrap.className="msg-img";
 var img=document.createElement("img");img.src=text;wrap.appendChild(img);
 var tm=document.createElement("div");tm.className="tm";tm.textContent=time;wrap.appendChild(tm);
-chat.appendChild(wrap);return;
+if(role==="user"){row.appendChild(wrap);row.appendChild(av)}else{row.appendChild(av);row.appendChild(wrap)}
+chat.appendChild(row);return;
 }
+var av=makeAvatar(role==="user"?getUserAvatar():getAiAvatar(),role==="user"?getUserLetter():getAiLetter(),role==="user"?"av-user":"av-ai");
 var div=document.createElement("div");
 div.className="msg "+(role==="user"?"user":"ai");
 div.textContent=text;
 var tm=document.createElement("span");tm.className="tm";tm.textContent=time;
-div.appendChild(tm);chat.appendChild(div);
+div.appendChild(tm);
+if(role==="user"){row.appendChild(div);row.appendChild(av)}else{row.appendChild(av);row.appendChild(div)}
+chat.appendChild(row);
 }
 
 function showEmpty(){
@@ -151,7 +172,10 @@ var url=isAnthropic?c.url+"/v1/messages":c.url+"/chat/completions";
 var res=await fetch(url,{method:"POST",headers:headers,body:body});
 if(!res.ok){var err=await res.text();throw new Error(err)}
 dots.remove();
-streaming=document.createElement("div");streaming.className="streaming";chat.appendChild(streaming);
+var srow=document.createElement("div");srow.className="msg-row msg-row-ai";
+var sav=makeAvatar(getAiAvatar(),getAiLetter(),"av-ai");
+streaming=document.createElement("div");streaming.className="streaming";
+srow.appendChild(sav);srow.appendChild(streaming);chat.appendChild(srow);
 statusEl.textContent=t("status_typing");
 var reader=res.body.getReader(),dec=new TextDecoder(),buf="",full="";
 while(true){
@@ -187,7 +211,7 @@ statusEl.textContent=t("status_online");input.disabled=false;sendBtn.disabled=fa
 
 function initApp(){
 chat=document.getElementById("chat");input=document.getElementById("input");sendBtn=document.getElementById("send");modal=document.getElementById("modal");gear=document.getElementById("gear");statusEl=document.getElementById("status");toolbar=document.getElementById("toolbar");plusBtn=document.getElementById("plus");clearBtn=document.getElementById("clear");avatarEl=document.getElementById("avatarEl");ainameEl=document.getElementById("ainame");toastEl=document.getElementById("toast");
-fUrl=document.getElementById("f_url");fKey=document.getElementById("f_key");fModel=document.getElementById("f_model");fSys=document.getElementById("f_sys");fLang=document.getElementById("f_lang");fName=document.getElementById("f_name");fAvatarFile=document.getElementById("f_avatar_file");fUid=document.getElementById("f_uid");fFriend=document.getElementById("f_friend");
+fUrl=document.getElementById("f_url");fKey=document.getElementById("f_key");fModel=document.getElementById("f_model");fSys=document.getElementById("f_sys");fLang=document.getElementById("f_lang");fName=document.getElementById("f_name");fAvatarFile=document.getElementById("f_avatar_file");fUserAvatarFile=document.getElementById("f_user_avatar_file");fUid=document.getElementById("f_uid");fFriend=document.getElementById("f_friend");
 var fileCamera=document.getElementById("fileCamera"),fileAlbum=document.getElementById("fileAlbum"),filePick=document.getElementById("filePick");
 
 uid=genUid();
@@ -229,7 +253,20 @@ reader.onload=function(e){
 var c=cfg()||{};
 c.avatarData=e.target.result;
 saveCfg(c);applyProfile();
-toast(lang==="zh"?"头像已更新":"Avatar updated");
+toast(lang==="zh"?"AI 头像已更新":"AI avatar updated");
+};
+reader.readAsDataURL(this.files[0]);
+this.value="";
+});
+
+fUserAvatarFile.addEventListener("change",function(){
+if(!this.files[0])return;
+var reader=new FileReader();
+reader.onload=function(e){
+var c=cfg()||{};
+c.userAvatarData=e.target.result;
+saveCfg(c);
+toast(lang==="zh"?"我的头像已更新":"My avatar updated");
 };
 reader.readAsDataURL(this.files[0]);
 this.value="";
